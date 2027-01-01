@@ -31,11 +31,17 @@ The same samples as a web page: [docs/preview.html](docs/preview.html). GitHub s
 
 ## Setup
 
-Download the [ZIP file](https://github.com/magicdude4eva/dsm-mail-styler/archive/refs/heads/main.zip) and unpack it. Put the folder on a volume, in a place only administrators can write to, because the script runs as root. Then set your defaults (optional):
+Log in to the NAS over SSH and run:
 
 ```bash
-cp config.example.json config.json
+curl -fsSL https://raw.githubusercontent.com/magicdude4eva/dsm-mail-styler/main/install.sh | sudo sh
 ```
+
+It asks for the folder (and creates it if needed) and for the address of your NAS, downloads the script and lists the mails your NAS sends. It changes no mail. You can read [install.sh](install.sh) first. Run it again to update the script: your settings and backups are kept.
+
+By hand: download [dsm_mail_styler.py](dsm_mail_styler.py) and put it in a folder on a volume that only administrators can write to, because the script runs as root. For your own defaults, copy [config.example.json](config.example.json) to `config.json` next to it.
+
+Settings in `config.json`, all optional:
 
 | Setting | Meaning |
 |---|---|
@@ -47,6 +53,8 @@ cp config.example.json config.json
 | `backup_dir` | Default: `backups/` next to the script. |
 
 ## Use
+
+Run these in the folder of the script.
 
 See what your NAS sends:
 
