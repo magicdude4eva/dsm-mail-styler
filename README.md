@@ -15,7 +15,7 @@ Independent project, not affiliated with or endorsed by Synology. It changes a f
 
 </details>
 
-The same samples as a web page: [docs/preview.html](docs/preview.html). GitHub shows only its source, so download it and open it in a browser. The NAS name and all values are made up. `preview` makes such a page from the mails of your own NAS.
+[See the same samples as a web page](https://magicdude4eva.github.io/dsm-mail-styler/preview.html). The NAS name and all values are made up. `preview` makes such a page from the mails of your own NAS.
 
 ## What you get
 
