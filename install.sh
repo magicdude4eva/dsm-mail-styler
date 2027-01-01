@@ -7,9 +7,9 @@
 # update the script: config.json and backups/ are kept.
 #
 # On the NAS, as root:
-#   curl -fsSL https://raw.githubusercontent.com/magicdude4eva/dsm-mail-styler/main/install.sh | sudo sh
+#   curl -fsSL https://github.com/magicdude4eva/dsm-mail-styler/releases/latest/download/install.sh | sudo sh
 #------------------------------------------------------------------------------
-SOURCE=${DSM_MAIL_STYLER_SOURCE:-https://raw.githubusercontent.com/magicdude4eva/dsm-mail-styler/main}
+SOURCE=${DSM_MAIL_STYLER_SOURCE:-https://github.com/magicdude4eva/dsm-mail-styler/releases/latest/download}
 NAME=dsm_mail_styler.py
 ACLTOOL=/usr/syno/bin/synoacltool
 

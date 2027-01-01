@@ -34,12 +34,12 @@ Independent project, not affiliated with or endorsed by Synology. It changes a f
 Log in to the NAS over SSH and run:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/magicdude4eva/dsm-mail-styler/main/install.sh | sudo sh
+curl -fsSL https://github.com/magicdude4eva/dsm-mail-styler/releases/latest/download/install.sh | sudo sh
 ```
 
-It asks where to install and offers the current folder, or another one if that does not fit. It creates the folder if needed, asks for the address of your NAS, downloads the script and lists the mails your NAS sends. It changes no mail. You can read [install.sh](install.sh) first. Run it again to update the script: your settings and backups are kept.
+It asks where to install and offers the current folder, or another one if that does not fit. It creates the folder if needed, asks for the address of your NAS, downloads the script and lists the mails your NAS sends. It changes no mail. You can read [install.sh](install.sh) first. Run it again to update to the latest [release](https://github.com/magicdude4eva/dsm-mail-styler/releases): your settings and backups are kept.
 
-By hand: download [dsm_mail_styler.py](dsm_mail_styler.py) and put it in a folder on a volume that only administrators can write to, because the script runs as root. Setup and script warn if someone else can, by permission bits or by a Synology ACL. For your own defaults, copy [config.example.json](config.example.json) to `config.json` next to it.
+By hand: download `dsm_mail_styler.py` from the [latest release](https://github.com/magicdude4eva/dsm-mail-styler/releases/latest) and put it in a folder on a volume that only administrators can write to, because the script runs as root. Setup and script warn if someone else can, by permission bits or by a Synology ACL. For your own defaults, copy [config.example.json](config.example.json) to `config.json` next to it.
 
 Settings in `config.json`, all optional:
 
@@ -51,6 +51,24 @@ Settings in `config.json`, all optional:
 | `days`, `min` | How far to look back (365) and how often counts as frequent (2). |
 | `lang` | Template language. Default: the mail language set in DSM. |
 | `backup_dir` | Default: `backups/` next to the script. |
+
+## Check it yourself
+
+The script runs as root, so read it first. It is one Python file without dependencies.
+
+Each release is built by [a workflow in this repo](.github/workflows/release.yml) after the tests pass, and its files cannot be replaced afterwards. To check that a file is the one that workflow published, run this on a computer with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify dsm_mail_styler.py --repo magicdude4eva/dsm-mail-styler
+```
+
+On the NAS, compare the output of this with `SHA256SUMS` of the release:
+
+```bash
+sha256sum dsm_mail_styler.py
+```
+
+This shows where a file comes from, not that it is harmless. A new release can contain anything its publisher puts in it, so look at what changed before you update.
 
 ## Use
 
@@ -117,6 +135,8 @@ Also: `apply TEMPLATE...` for named mails, `remove TEMPLATE...` to return single
 ```bash
 python3 -m unittest discover -s tests
 ```
+
+To release, set `VERSION`, push to `main`, then push the tag `v` plus that version.
 
 ## License
 
