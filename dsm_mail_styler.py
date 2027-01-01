@@ -38,7 +38,7 @@ import subprocess
 import tempfile
 from html.parser import HTMLParser
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 BANNER = "DSM Mail Styler v%s\n" % VERSION
 MARK = "data-dsm-mail-styler"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -720,9 +720,12 @@ def cmd_preview(nas, opts):
         mail = fill(content)
         for at in reversed(split_points(len(mail))):
             mail = mail[:at] + "\n" + mail[at:]
+        # The policy below cannot stop <meta http-equiv="refresh">.
+        mail = re.sub(r"(?i)<(?=meta\b)", "&lt;", mail)
         done.append("<section><h2>%s</h2><p>%s</p>%s</section>" % (html.escape(fill(subject)), tag, mail))
     page = ('<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" '
-            'content="default-src \'none\'; style-src \'unsafe-inline\'">'
+            'content="default-src \'none\'; style-src \'unsafe-inline\'; '
+            'form-action \'none\'">'
             '<meta name="viewport" content="width=device-width">'
             "<title>DSM mail preview</title><style>body{margin:0;font-family:sans-serif}main{display:grid;"
             "grid-template-columns:repeat(auto-fit,minmax(min(100%%,520px),1fr));gap:28px;padding:20px}"

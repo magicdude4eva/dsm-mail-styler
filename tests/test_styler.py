@@ -189,6 +189,17 @@ class Files(Base):
         with open(page) as f:
             self.assertIn("default-src 'none'", f.read())
 
+    def test_preview_cannot_redirect_or_send_forms(self):
+        page = os.path.join(self.dir, "preview.html")
+        bad = '<META http-equiv="refresh" content="0;url=https://example.com/">'
+        with mock.patch.object(s.Nas, "style", lambda nas, tag: ("Subject", bad)):
+            self.run_cli("preview", "DiskSad", "-o", page)
+        with open(page) as f:
+            text = f.read()
+        self.assertNotIn("<META http-equiv", text)
+        self.assertIn("&lt;META", text)
+        self.assertIn("form-action 'none'", text)
+
     def test_mode_is_kept(self):
         self.write(HAND)
         os.chmod(self.file, 0o640)
