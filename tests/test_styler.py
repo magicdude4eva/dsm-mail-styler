@@ -164,6 +164,31 @@ class Files(Base):
             code, out = self.run_cli("apply", "DiskSad", "--yes")
         self.assertEqual((code, self.data()), (1, before), out)
 
+    def failing_check(self, error):
+        self.write(HAND)
+
+        def fail(tag):
+            raise error
+
+        with mock.patch.object(s, "CUSTOM_FILE", self.file), mock.patch.object(s, "dsm_reads", fail), \
+                mock.patch("os.geteuid", lambda: 0), mock.patch("os.chown"):
+            return self.run_cli("apply", "DiskSad", "--yes")
+
+    def test_restores_when_the_check_times_out(self):
+        code, out = self.failing_check(s.subprocess.TimeoutExpired("synowebapi", 30))
+        self.assertEqual((code, self.data()), (1, HAND.encode("latin-1")), out)
+        self.assertTrue(s.Backups(os.path.join(self.dir, "backups")).all()[0]["undone"])
+
+    def test_restores_when_the_check_is_interrupted(self):
+        code, out = self.failing_check(KeyboardInterrupt())
+        self.assertEqual((code, self.data()), (130, HAND.encode("latin-1")), out)
+
+    def test_preview_blocks_scripts(self):
+        page = os.path.join(self.dir, "preview.html")
+        self.run_cli("preview", "DiskSad", "-o", page)
+        with open(page) as f:
+            self.assertIn("default-src 'none'", f.read())
+
     def test_mode_is_kept(self):
         self.write(HAND)
         os.chmod(self.file, 0o640)

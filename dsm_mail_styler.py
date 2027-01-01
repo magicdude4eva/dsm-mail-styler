@@ -15,6 +15,12 @@
 # Without a command it prints the help. Settings can go in config.json next to
 # this script. Needs Python 3.8 or newer, no packages. Details: README.md
 #------------------------------------------------------------------------------
+import sys
+
+# This runs as root: never import modules from the script's own folder.
+if __name__ == "__main__" and not sys.flags.isolated:
+    del sys.path[0]
+
 import argparse
 import collections
 import datetime as dt
@@ -29,7 +35,6 @@ import shutil
 import socket
 import sqlite3
 import subprocess
-import sys
 import tempfile
 from html.parser import HTMLParser
 
@@ -488,14 +493,19 @@ def change(opts, new_text, action, tags, expect=None):
     print("Backup: %s" % os.path.join(opts.backup_dir, name))
     put(opts.file, after)
     checked = True
-    for tag, content in (expect or {}).items():
-        got = dsm_reads(tag) if opts.file == CUSTOM_FILE else None
-        if got is None:
-            checked = False
-        elif got.strip() != content.strip():
-            put(opts.file, before)
-            store.mark_undone(dict(next(b for b in store.all() if b["id"] == name)))
-            raise Stop("DSM did not read %s back as written. The old file is restored." % tag)
+    try:
+        for tag, content in (expect or {}).items():
+            got = dsm_reads(tag) if opts.file == CUSTOM_FILE else None
+            if got is None:
+                checked = False
+            elif got.strip() != content.strip():
+                raise Stop("DSM did not read %s back as written. The old file is restored." % tag)
+    except BaseException as e:
+        put(opts.file, before)
+        store.mark_undone(dict(next(b for b in store.all() if b["id"] == name)))
+        if isinstance(e, Exception) and not isinstance(e, Stop):
+            raise Stop("The check through DSM failed (%s). The old file is restored." % e)
+        raise
     print("Written: %s%s" % (opts.file, "" if checked else " (not checked through DSM)"))
     print("Undo with: %s undo" % os.path.basename(sys.argv[0]))
 
@@ -711,7 +721,9 @@ def cmd_preview(nas, opts):
         for at in reversed(split_points(len(mail))):
             mail = mail[:at] + "\n" + mail[at:]
         done.append("<section><h2>%s</h2><p>%s</p>%s</section>" % (html.escape(fill(subject)), tag, mail))
-    page = ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+    page = ('<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" '
+            'content="default-src \'none\'; style-src \'unsafe-inline\'">'
+            '<meta name="viewport" content="width=device-width">'
             "<title>DSM mail preview</title><style>body{margin:0;font-family:sans-serif}main{display:grid;"
             "grid-template-columns:repeat(auto-fit,minmax(min(100%%,520px),1fr));gap:28px;padding:20px}"
             "h2{font-size:15px;margin:0}p{margin:0 0 8px;font-size:12px;color:#52606d}</style><main>%s</main>"
