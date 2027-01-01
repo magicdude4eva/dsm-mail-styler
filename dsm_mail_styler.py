@@ -1,8 +1,20 @@
 #!/usr/bin/env python3
-"""Style the notification mails that a Synology NAS really sends.
-
-Run on the NAS as root. Python 3.8 standard library only. See README.md.
-"""
+#------------------------------------------------------------------------------
+# DSM Mail Styler
+# Style the notification mails that a Synology NAS really sends.
+#
+# Usage, on the NAS as root: dsm_mail_styler.py COMMAND [OPTIONS]
+#   list      show which mails were sent, and how often
+#   preview   write an HTML preview, change nothing
+#   apply     offer the frequent mails, back up and install
+#   undo      undo the last change, or restore a backup
+#   remove    return single mails to the DSM default
+#   test      send one test notification
+#   backups   list the backups
+#
+# Without a command it prints the help. Settings can go in config.json next to
+# this script. Needs Python 3.8 or newer, no packages. Details: README.md
+#------------------------------------------------------------------------------
 import argparse
 import collections
 import datetime as dt
@@ -21,7 +33,8 @@ import sys
 import tempfile
 from html.parser import HTMLParser
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
+BANNER = "DSM Mail Styler v%s\n" % VERSION
 MARK = "data-dsm-mail-styler"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -736,7 +749,8 @@ def cmd_test(nas, opts):
 
 
 def parser():
-    p = argparse.ArgumentParser(description="Style the notification mails your Synology NAS really sends.")
+    p = argparse.ArgumentParser(description="Style the notification mails your Synology NAS really sends.",
+                                epilog="Options of a command: %(prog)s COMMAND --help")
     p.add_argument("--version", action="version", version=VERSION)
     c = argparse.ArgumentParser(add_help=False)
     c.add_argument("--config", default=os.path.join(HERE, "config.json"), help="JSON file with defaults")
@@ -755,7 +769,6 @@ def parser():
     c.add_argument("--log", default=LOG_GLOB, help=argparse.SUPPRESS)
     c.add_argument("--yes", action="store_true", help="do not ask")
     sub = p.add_subparsers(dest="command", metavar="COMMAND")
-    sub.required = True
     sub.add_parser("list", parents=[c], help="show which mails were sent, and how often")
     s = sub.add_parser("preview", parents=[c], help="write an HTML preview, change nothing")
     s.add_argument("tags", nargs="*", metavar="TEMPLATE")
@@ -808,7 +821,13 @@ COMMANDS = {"list": cmd_list, "preview": cmd_preview, "apply": cmd_apply, "remov
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv != ["--version"]:
+        print(BANNER, flush=True)
     opts = parser().parse_args(argv)
+    if not opts.command:
+        parser().print_help()
+        return 0
     try:
         settings(opts)
         if opts.file == CUSTOM_FILE and os.geteuid() != 0:

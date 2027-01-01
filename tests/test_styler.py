@@ -177,6 +177,28 @@ class Files(Base):
         self.assertEqual(self.data(), first)
 
 
+class CommandLine(unittest.TestCase):
+    def run_main(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            try:
+                code = s.main(list(args))
+            except SystemExit as e:
+                code = e.code
+        return code, out.getvalue()
+
+    def test_no_command_prints_header_and_help(self):
+        code, out = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith("DSM Mail Styler v" + s.VERSION))
+        self.assertEqual(out, self.run_main("--help")[1])
+        for command in s.COMMANDS:
+            self.assertRegex(out, r"(?m)^ +%s " % command)
+
+    def test_version_is_only_the_number(self):
+        self.assertEqual(self.run_main("--version"), (0, s.VERSION + "\n"))
+
+
 class Choice(Base):
     def test_counts_only_mail(self):
         self.assertEqual(s.count_mails(LOG.splitlines(), "2026-01-01")["DiskSad"], (2, "2026-12-02"))
