@@ -1,0 +1,4 @@
+__pycache__/
+backups/
+config.json
+preview.html

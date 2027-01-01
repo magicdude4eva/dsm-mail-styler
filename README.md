@@ -1,0 +1,101 @@
+# DSM Mail Styler
+
+Gives the plain notification mails of a Synology NAS a clean HTML design, and only those your NAS really sends. It reads the notification log, offers the mails that come often, makes a backup and installs the design. Every change can be undone.
+
+Independent project, not affiliated with or endorsed by Synology. It changes a file that Synology does not document (the one behind **Control Panel > Notification > Edit Message**), so use it at your own risk.
+
+## What you get
+
+- Header with a logo and the name of your NAS, and a footer.
+- A colour for the severity DSM gives the event: red for errors, amber for warnings, blue for information.
+- A button that opens the right DSM app, if you set the address of your NAS.
+- Synology's own wording. The script reads the templates on your NAS, in your mail language; this repo contains none of them.
+
+## Requirements
+
+- DSM 7 with root access over SSH. Python 3 comes with DSM; nothing needs to be installed.
+- Tested on one NAS only: a DS1019+ with DSM 7.4.1 and English mails. See [What is not tested](#what-is-not-tested).
+
+## Setup
+
+Put the folder on a volume, in a place only administrators can write to, because the script runs as root. Then set your defaults (optional):
+
+```bash
+cp config.example.json config.json
+```
+
+| Setting | Meaning |
+|---|---|
+| `url` | Address of DSM for the buttons. Without it there are no buttons. |
+| `logo` | Emoji or short text. Images are not supported: many mail programs block them. |
+| `header_color`, `footer` | Look of header and footer. |
+| `days`, `min` | How far to look back (365) and how often counts as frequent (2). |
+| `lang` | Template language. Default: the mail language set in DSM. |
+| `backup_dir` | Default: `backups/` next to the script. |
+
+## Use
+
+See what your NAS sends:
+
+```bash
+sudo python3 dsm_mail_styler.py list
+```
+
+Look at the result first. This changes nothing and writes `preview.html`:
+
+```bash
+sudo python3 dsm_mail_styler.py preview
+```
+
+Pick the mails to style. The script asks for each one, then once more before it writes:
+
+```bash
+sudo python3 dsm_mail_styler.py apply
+```
+
+Send yourself a test. This is a real notification, with TEST in place of the values:
+
+```bash
+sudo python3 dsm_mail_styler.py test disk_health_monthly_report
+```
+
+Undo the last change. Repeat it to go further back:
+
+```bash
+sudo python3 dsm_mail_styler.py undo
+```
+
+Also: `apply TEMPLATE...` for named mails, `remove TEMPLATE...` to return single mails to the DSM default, `backups` to list backups and `undo BACKUP` to restore one. `--yes` skips the questions.
+
+## Safety
+
+- Before each change the whole file is backed up and the backup is checked. Undo makes a backup too.
+- After writing, the script lets DSM read each template back. If the result differs, the old file is restored.
+- Other customised mails in the file stay exactly as they are. Mails you edited by hand are skipped, unless you add `--overwrite`.
+- Undo stops if the file was changed since, for example in DSM's message editor (`--force` overrides).
+- **Mails that also go to a webhook are skipped.** DSM may send the edited text there too, and a service such as Telegram can reject the whole message because of its layout. `--include-webhook` overrides this.
+
+## Good to know
+
+- **Don't edit a styled mail in DSM's message editor.** DSM joins a template into one line and splits it after 998 characters, then every 997. That puts a space into words or breaks the layout. The script places runs of spaces where the splits fall, and the editor may remove them.
+- Very long values can still be split. The script allows for 60 characters per value, and 150 to 300 for lists, links and reports.
+- DSM drops repeated log lines, so counts can be low. Some mails are never logged; the one known so far, the monthly drive health report, is always offered.
+- A DSM update might replace the file. Run `apply` again if mails turn plain.
+- Some templates are refused: those without a mail text, those that are already full HTML pages, and a few with too many long values.
+
+## What is not tested
+
+- Other DSM versions, models and mail languages. Languages without spaces between words may be refused.
+- Mails of packages such as Hyper Backup. They need `--include-packages`.
+- Whether the real monthly drive report uses a customised template. Test mails do.
+- Mail programs other than Thunderbird.
+
+## Development
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+## License
+
+[MIT](LICENSE)
