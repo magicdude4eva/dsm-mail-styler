@@ -24,7 +24,7 @@ ask() {
 unsafe() {
     part=$1
     while [ "$(dirname "$part")" != / ]; do
-        if [ -e "$part" ] && [ -n "$(find "$part" -prune \( -perm -0002 -o ! -user root \))" ]; then
+        if [ -e "$part" ] && [ -n "$(find "$part" -prune \( -perm -0002 -o ! -user root -o \( -perm -0020 ! -group root \) \))" ]; then
             echo "$part"
             return
         fi
@@ -65,7 +65,7 @@ main() {
     echo
     [ "$(id -u)" = 0 ] || die "Run this as root (sudo)."
     [ -f /etc/synoinfo.conf ] || die "This is not a Synology NAS. Run it on the NAS."
-    python3 -c 'import sys; sys.exit(sys.version_info < (3, 8))' 2>/dev/null || die "Python 3.8 or newer is needed."
+    python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 8))' 2>/dev/null || die "Python 3.8 or newer is needed."
     ( : < /dev/tty ) 2>/dev/null || die "No terminal to ask questions in. With ssh, add -t."
 
     choose_default
@@ -98,7 +98,7 @@ main() {
     trap 'rm -f "$new"' EXIT
     echo "Downloading $NAME ..."
     curl -fsSL "$SOURCE/$NAME" -o "$new" || die "The download failed."
-    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "$new" 2>/dev/null \
+    python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "$new" 2>/dev/null \
         && grep -q '^VERSION = ' "$new" || die "The download is damaged."
     chown root:root "$new" && chmod 755 "$new" && mv -f "$new" "$dir/$NAME" || die "Cannot write to $dir."
 
@@ -108,7 +108,7 @@ main() {
         while :; do
             ask "Address of DSM for the buttons in the mails, e.g. https://nas.example.com (empty: no buttons): "
             [ -n "$answer" ] || break
-            python3 - "$answer" "$dir/config.json" <<'PY' && break
+            python3 -I - "$answer" "$dir/config.json" <<'PY' && break
 import json, re, sys
 url, path = sys.argv[1].strip(), sys.argv[2]
 if not re.match(r"https?://[^\s\"'<>%]+$", url):
