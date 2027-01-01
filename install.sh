@@ -20,6 +20,45 @@ ask() {
     IFS= read -r answer < /dev/tty || die "No answer. Nothing more was done."
 }
 
+# Print the first folder on the way to $1 that others than root may change.
+unsafe() {
+    part=$1
+    while [ "$(dirname "$part")" != / ]; do
+        if [ -e "$part" ] && [ -n "$(find "$part" -prune \( -perm -0002 -o ! -user root \))" ]; then
+            echo "$part"
+            return
+        fi
+        part=$(dirname "$part")
+    done
+}
+
+# Set $default: the current folder if it fits, otherwise a suggestion.
+choose_default() {
+    here=$(pwd -P)
+    why=
+    case $here in
+        /volume[0-9]*/?*)
+            if [ -f "$here/$NAME" ]; then
+                default=$here
+                return
+            elif [ -f "$here/dsm-mail-styler/$NAME" ]; then
+                default=$here/dsm-mail-styler
+                return
+            elif [ -n "$(unsafe "$here")" ]; then
+                why="other users may be able to change it"
+            elif [ -e "$here/config.json" ] || [ -e "$here/backups" ]; then
+                why="it has a config.json or backups of something else"
+            fi ;;
+        *) why="it is not a folder on a volume" ;;
+    esac
+    default=$here
+    if [ -n "$why" ]; then
+        echo "The current folder $here does not fit: $why."
+        for v in /volume[0-9]*; do [ -d "$v" ] && break; done
+        default=$v/scripts/dsm-mail-styler
+    fi
+}
+
 # In a function, so that a download that breaks off runs nothing.
 main() {
     echo "DSM Mail Styler - setup"
@@ -29,28 +68,25 @@ main() {
     python3 -c 'import sys; sys.exit(sys.version_info < (3, 8))' 2>/dev/null || die "Python 3.8 or newer is needed."
     ( : < /dev/tty ) 2>/dev/null || die "No terminal to ask questions in. With ssh, add -t."
 
-    default=/volume1/scripts/dsm-mail-styler
+    choose_default
     ask "Install folder [$default]: "
     dir=${answer:-$default}
     dir=${dir%/}
     case $dir in
         /volume[0-9]*/?*) ;;
-        *) die "Use a full path on a volume, such as $default." ;;
+        *) die "Use a full path on a volume, such as /volume1/scripts/dsm-mail-styler." ;;
     esac
     case $dir/ in */../*|*/./*) die "Use a path without '.' or '..'." ;; esac
     volume=/$(echo "$dir" | cut -d/ -f2)
     [ -d "$volume" ] || die "$volume does not exist."
 
     # The script runs as root, so nobody else should be able to replace it.
-    part=$dir
-    while [ "$part" != "$volume" ]; do
-        if [ -e "$part" ] && [ -n "$(find "$part" -prune \( -perm -0002 -o ! -user root \))" ]; then
-            echo "WARNING: other users may be able to change $part."
-            ask "The script runs as root. Install there anyway? [y/N]: "
-            case $answer in y|Y|yes) break ;; *) die "Nothing was installed." ;; esac
-        fi
-        part=$(dirname "$part")
-    done
+    open=$(unsafe "$dir")
+    if [ -n "$open" ]; then
+        echo "WARNING: other users may be able to change $open."
+        ask "The script runs as root. Install there anyway? [y/N]: "
+        case $answer in y|Y|yes) ;; *) die "Nothing was installed." ;; esac
+    fi
 
     if [ ! -d "$dir" ]; then
         ask "$dir does not exist. Create it? [Y/n]: "

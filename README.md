@@ -37,7 +37,7 @@ Log in to the NAS over SSH and run:
 curl -fsSL https://raw.githubusercontent.com/magicdude4eva/dsm-mail-styler/main/install.sh | sudo sh
 ```
 
-It asks for the folder (and creates it if needed) and for the address of your NAS, downloads the script and lists the mails your NAS sends. It changes no mail. You can read [install.sh](install.sh) first. Run it again to update the script: your settings and backups are kept.
+It asks where to install and offers the current folder, or another one if that does not fit. It creates the folder if needed, asks for the address of your NAS, downloads the script and lists the mails your NAS sends. It changes no mail. You can read [install.sh](install.sh) first. Run it again to update the script: your settings and backups are kept.
 
 By hand: download [dsm_mail_styler.py](dsm_mail_styler.py) and put it in a folder on a volume that only administrators can write to, because the script runs as root. For your own defaults, copy [config.example.json](config.example.json) to `config.json` next to it.
 
