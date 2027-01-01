@@ -18,7 +18,7 @@ Independent project, not affiliated with or endorsed by Synology. It changes a f
 
 ## Setup
 
-Put the folder on a volume, in a place only administrators can write to, because the script runs as root. Then set your defaults (optional):
+Download the [ZIP file](https://github.com/magicdude4eva/dsm-mail-styler/archive/refs/heads/main.zip) and unpack it. Put the folder on a volume, in a place only administrators can write to, because the script runs as root. Then set your defaults (optional):
 
 ```bash
 cp config.example.json config.json
@@ -89,6 +89,7 @@ Also: `apply TEMPLATE...` for named mails, `remove TEMPLATE...` to return single
 - Mails of packages such as Hyper Backup. They need `--include-packages`.
 - Whether the real monthly drive report uses a customised template. Test mails do.
 - Mail programs other than Thunderbird.
+- The automatic restore when DSM reads a template back differently. It has only run in a simulated test.
 
 ## Development
 
