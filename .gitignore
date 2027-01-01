@@ -2,3 +2,4 @@ __pycache__/
 backups/
 config.json
 preview.html
+!docs/preview.html

@@ -4,12 +4,25 @@ Gives the plain notification mails of a Synology NAS a clean HTML design, and on
 
 Independent project, not affiliated with or endorsed by Synology. It changes a file that Synology does not document (the one behind **Control Panel > Notification > Edit Message**), so use it at your own risk.
 
+| Warning | Error | Monthly report |
+|---|---|---|
+| ![Styled mail: security risks detected](docs/mail-warning.png) | ![Styled mail: storage pool degraded](docs/mail-error.png) | ![Styled mail: monthly drive health report](docs/mail-report.png) |
+
+<details>
+<summary>All 16 samples</summary>
+
+![Overview of 16 styled mails](docs/all-samples.png)
+
+</details>
+
+The same samples as a web page: [docs/preview.html](docs/preview.html). GitHub shows only its source, so download it and open it in a browser. The NAS name and all values are made up. `preview` makes such a page from the mails of your own NAS.
+
 ## What you get
 
 - Header with a logo and the name of your NAS, and a footer.
 - A colour for the severity DSM gives the event: red for errors, amber for warnings, blue for information.
 - A button that opens the right DSM app, if you set the address of your NAS.
-- Synology's own wording. The script reads the templates on your NAS, in your mail language; this repo contains none of them.
+- Synology's own wording. The script reads the templates on your NAS, in your mail language. This repo contains only the texts in the samples above, which belong to Synology.
 
 ## Requirements
 
