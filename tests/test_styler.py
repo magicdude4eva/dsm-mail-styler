@@ -182,6 +182,14 @@ class Choice(Base):
         self.assertEqual(s.count_mails(LOG.splitlines(), "2026-01-01")["DiskSad"], (2, "2026-12-02"))
         self.assertEqual(s.count_mails(LOG.splitlines(), "2026-12-02")["DiskSad"][0], 1)
 
+    def test_unlogged_mail_is_listed_once(self):
+        tag = "disk_health_monthly_report"
+        self.assertEqual(self.run_cli("list")[1].count(tag), 1)
+        with open(os.path.join(self.dir, "log"), "a") as f:
+            f.write("".join("2026-12-%02dT01:00:00+01:00 nas x[1]: a.cpp:1 SYSNOTIFY: [%s] was sent to mail\n"
+                            % (d, tag) for d in (7, 8)))
+        self.assertEqual(self.run_cli("list")[1].count(tag), 1)
+
     def test_webhook_mail_is_left_alone(self):
         self.assertIn("webhook", self.run_cli("apply", "HookMail", "--yes")[1])
         self.assertIsNone(self.data())

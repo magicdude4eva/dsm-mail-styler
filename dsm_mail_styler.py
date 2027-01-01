@@ -560,7 +560,7 @@ def cmd_list(nas, opts):
     if not rows:
         print("  none found in %s" % opts.log)
     for tag in UNLOGGED:
-        if tag in nas.stock:
+        if tag in nas.stock and tag not in [r[2] for r in rows]:
             print("    ?  not logged  %-32s %s\n                   %s" % (tag, note(nas, tag), nas.subject(tag)))
     print("\nDSM drops some repeated log lines, so counts can be low. A few mails are never logged.")
 
