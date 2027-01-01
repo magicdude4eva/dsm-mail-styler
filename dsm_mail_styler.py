@@ -34,11 +34,12 @@ import re
 import shutil
 import socket
 import sqlite3
+import stat
 import subprocess
 import tempfile
 from html.parser import HTMLParser
 
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 BANNER = "DSM Mail Styler v%s\n" % VERSION
 MARK = "data-dsm-mail-styler"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -51,6 +52,7 @@ PKG_TEXTS = "/usr/local/share/notification"
 SYNOINFO = "/etc/synoinfo.conf"
 WEBAPI = "/usr/syno/bin/synowebapi"
 NOTIFY = "/usr/syno/bin/synonotify"
+ACLTOOL = "/usr/syno/bin/synoacltool"
 
 # DSM joins a template into one line and splits it after 998 characters, then
 # every 997. A split inside a word or a tag damages the mail, so runs of spaces
@@ -510,6 +512,43 @@ def change(opts, new_text, action, tags, expect=None):
     print("Undo with: %s undo" % os.path.basename(sys.argv[0]))
 
 
+# ---------------------------------------------------------------- safety
+
+def acl_writers(path):
+    """Who, besides root and administrators, a Synology ACL lets change path."""
+    if not os.access(ACLTOOL, os.X_OK):
+        return []
+    run = subprocess.run([ACLTOOL, "-get", path], stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL, timeout=30)
+    out = []
+    for kind, name, perm in re.findall(r"\] (\w+):([^:\n]*):allow:([^:\n]*):",
+                                       run.stdout.decode("utf-8", "replace")):
+        # An entry without a name belongs to a deleted account.
+        if not set(perm) & set("wpdDCo") or kind == "owner" or (kind, name) in (
+                ("user", ""), ("user", "root"), ("group", "administrators")):
+            continue
+        if kind == "user" and is_admin(name):
+            continue
+        out.append("%s:%s" % (kind, name))
+    return out
+
+
+def is_admin(name):
+    run = subprocess.run(["id", "-Gn", name], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
+    return "administrators" in run.stdout.decode("utf-8", "replace").split()
+
+
+def unsafe(path):
+    """The first of path and its folders that others than root may change, or None."""
+    while os.path.dirname(path) != "/":
+        st = os.stat(path)
+        if (st.st_mode & stat.S_IWOTH or st.st_uid != 0
+                or (st.st_mode & stat.S_IWGRP and st.st_gid != 0) or acl_writers(path)):
+            return path
+        path = os.path.dirname(path)
+    return None
+
+
 # ---------------------------------------------------------------- commands
 
 class Nas:
@@ -847,6 +886,10 @@ def main(argv=None):
         settings(opts)
         if opts.file == CUSTOM_FILE and os.geteuid() != 0:
             raise Stop("Run this as root on the NAS (sudo).")
+        found = unsafe(os.path.abspath(__file__)) if opts.file == CUSTOM_FILE else None
+        if found:
+            print("WARNING: other users may be able to change %s, and this script runs as root."
+                  % found, file=sys.stderr)
         nas = None if opts.command in ("backups", "undo") else Nas(opts)
         COMMANDS[opts.command](nas, opts)
     except Stop as e:

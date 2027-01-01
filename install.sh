@@ -11,6 +11,7 @@
 #------------------------------------------------------------------------------
 SOURCE=${DSM_MAIL_STYLER_SOURCE:-https://raw.githubusercontent.com/magicdude4eva/dsm-mail-styler/main}
 NAME=dsm_mail_styler.py
+ACLTOOL=/usr/syno/bin/synoacltool
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
@@ -20,11 +21,28 @@ ask() {
     IFS= read -r answer < /dev/tty || die "No answer. Nothing more was done."
 }
 
+# Print who, besides root and administrators, a Synology ACL lets change $1.
+# The permission bits do not show this. An entry without a name belongs to a
+# deleted account and is ignored.
+acl_writers() {
+    [ -x "$ACLTOOL" ] || return 0
+    "$ACLTOOL" -get "$1" 2>/dev/null |
+        sed -n 's/^[^]]*\] \([a-z_]*\):\([^:]*\):allow:\([^:]*\):.*/\1:\3:\2/p' |
+        while IFS=: read -r kind perm name; do
+            case $perm in *[wpdDCo]*) ;; *) continue ;; esac
+            case $kind:$name in
+                owner:*|user:|user:root|group:administrators) continue ;;
+                user:*) case " $(id -Gn "$name" 2>/dev/null) " in *" administrators "*) continue ;; esac ;;
+            esac
+            echo "$kind:$name"
+        done
+}
+
 # Print the first folder on the way to $1 that others than root may change.
 unsafe() {
     part=$1
     while [ "$(dirname "$part")" != / ]; do
-        if [ -e "$part" ] && [ -n "$(find "$part" -prune \( -perm -0002 -o ! -user root -o \( -perm -0020 ! -group root \) \))" ]; then
+        if [ -e "$part" ] && [ -n "$(find "$part" -prune \( -perm -0002 -o ! -user root -o \( -perm -0020 ! -group root \) \))$(acl_writers "$part")" ]; then
             echo "$part"
             return
         fi

@@ -200,6 +200,27 @@ class Files(Base):
         self.assertIn("&lt;META", text)
         self.assertIn("form-action 'none'", text)
 
+    def test_acl_writers(self):
+        acl = "".join("\t [%d] %s:fd-- (level:0)\n" % x for x in enumerate([
+            "user:guest:deny:rwxpdDaARWcCo", "group:administrators:allow:rwxpdDaARWc--",
+            "user::allow:rwxpdDaARWc--", "owner::allow:rwxpdDaARWcCo", "user:boss:allow:rwxpdDaARWc--",
+            "everyone::allow:r-x---a-R-c--", "user:kid:allow:rwxpdDaARWc--", "group:users:allow:rwxp-DaARWc--"]))
+        tool = os.path.join(self.dir, "acltool")
+        with open(os.path.join(self.dir, "acl"), "w") as f:
+            f.write(acl)
+        with open(tool, "w") as f:
+            f.write('#!/bin/sh\ncat "%s/acl"\n' % self.dir)
+        os.chmod(tool, 0o755)
+        with mock.patch.object(s, "ACLTOOL", tool), mock.patch.object(s, "is_admin", lambda n: n == "boss"):
+            self.assertEqual(s.acl_writers(self.dir), ["user:kid", "group:users"])
+        # The installer has the same rule in shell.
+        with open(os.path.join(os.path.dirname(s.__file__), "install.sh")) as f:
+            function = re.search(r"(?ms)^acl_writers\(\) \{.*?^\}", f.read()).group(0)
+        script = ('ACLTOOL="%s"\nid() { [ "$2" = boss ] && echo users administrators || echo users; }\n'
+                  '%s\nacl_writers .\n' % (tool, function))
+        out = s.subprocess.run(["sh", "-c", script], stdout=s.subprocess.PIPE).stdout.decode()
+        self.assertEqual(out.split(), ["user:kid", "group:users"])
+
     def test_mode_is_kept(self):
         self.write(HAND)
         os.chmod(self.file, 0o640)
