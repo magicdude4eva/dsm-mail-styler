@@ -39,7 +39,7 @@ import subprocess
 import tempfile
 from html.parser import HTMLParser
 
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 BANNER = "DSM Mail Styler v%s\n" % VERSION
 MARK = "data-dsm-mail-styler"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -60,11 +60,19 @@ ACLTOOL = "/usr/syno/bin/synoacltool"
 FIRST_SPLIT, NEXT_SPLIT = 998, 997
 
 # Mails that DSM sends without writing them to sysnotify.log.
-UNLOGGED = ["disk_health_monthly_report"]
+UNLOGGED = ["disk_health_monthly_report", "TaskSchedulerResult"]
 
 LEVELS = {"ERROR": ("#c62828", "Error"), "WARN": ("#b45309", "Warning"),
           "INFO": ("#1f6feb", "Information")}
 LABELS = {"disk_health_monthly_report": ("#1f6feb", "Monthly report")}
+
+# The script output of a task has no length limit, so nothing may follow it:
+# DSM would split that markup anywhere. The mail ends with the output and these
+# tags stay open; mail programs close them.
+OUTPUT = "%OUTPUT%"
+CLOSERS = "</td></tr></table></td></tr></table>"
+# How DSM starts the output; no split may fall inside.
+OUTPUT_START = len("<pre><BR>")
 
 APPS = {"security": ("Open Security Advisor", "SYNO.SDS.SecurityScan.Instance"),
         "storage": ("Open Storage Manager", "SYNO.SDS.StorageManager.Instance"),
@@ -219,6 +227,21 @@ def card(tpl, english, opts):
     paras = paragraphs(tpl.body)
     if not paras:
         raise StyleError("the original has no text")
+    output = None
+    if paras[-1].endswith(OUTPUT):
+        lines = paras.pop()[:-len(OUTPUT)].rstrip().split("\n")
+        output = lines.pop() if lines[-1].endswith((":", "\uff1a")) else ""
+        if lines and lines != [""]:
+            paras.append("\n".join(lines))
+    if any(OUTPUT in p for p in paras):
+        raise StyleError("its output is not at the end")
+    footer = (
+        '<tr><td style="background:#f6f8fa;border-top:1px solid #d8dee6;padding:14px 24px;'
+        'font-size:12px;color:#52606d">%s</td></tr></table></td></tr></table>'
+        % html.escape(opts.footer))
+    if output is not None:
+        footer = ('<tr><td style="padding:0 24px 16px;font-size:13px">%s<br>%s'
+                  % (tidy(output), OUTPUT))
     out = (
         '<table %s="1" width="100%%" cellspacing="0" style="background:#eef1f5"><tr>'
         '<td align="center" style="padding:24px 12px"><table width="100%%" cellspacing="0" '
@@ -235,18 +258,18 @@ def card(tpl, english, opts):
         + '<tr><td style="padding:8px 24px 6px;font-size:15px;line-height:1.5">%s</td></tr>'
           % "".join(map(render_paragraph, paras))
         + button(tpl.tag, english.fields.get("Category", ""), opts.url)
-        + '<tr><td style="background:#f6f8fa;border-top:1px solid #d8dee6;padding:14px 24px;'
-          'font-size:12px;color:#52606d">%s</td></tr></table></td></tr></table>'
-          % html.escape(opts.footer))
+        + footer)
     # The split was only measured with ASCII, so keep the template ASCII.
     out = "".join(c if ord(c) < 128 else "&#%d;" % ord(c) for c in out)
     missing = set(VAR.findall("\n".join(paras))) - set(VAR.findall(out))
-    if missing or not balanced(out):
+    if missing or not balanced(out if output is None else out + CLOSERS):
         raise StyleError("its HTML cannot be rebuilt safely")
     return out
 
 
 def value_range(name, hostname):
+    if name == "OUTPUT":
+        return OUTPUT_START, OUTPUT_START
     if name == "HOSTNAME":
         return len(hostname), len(hostname)
     if name in MAX_VALUE:
@@ -607,7 +630,8 @@ def frequent(nas, opts):
 
 def note(nas, tag):
     on = nas.on(tag)
-    if on is not None and "mail" not in on:
+    # A task has its own mail setting, so DSM has no rule for its result.
+    if on is not None and "mail" not in on and (on or tag not in UNLOGGED):
         return "mail is switched off now"
     if nas.state(tag) == "styled":
         return "styled"
@@ -757,6 +781,8 @@ def cmd_preview(nas, opts):
         values = sample(nas.stock[tag], opts.hostname)
         fill = lambda s: VAR.sub(lambda m: values.get(m.group(0), m.group(0)), s)
         mail = fill(content)
+        if not balanced(mail):
+            mail += CLOSERS
         for at in reversed(split_points(len(mail))):
             mail = mail[:at] + "\n" + mail[at:]
         # The policy below cannot stop <meta http-equiv="refresh">.

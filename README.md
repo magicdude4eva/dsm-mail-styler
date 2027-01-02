@@ -118,7 +118,8 @@ Also: `apply TEMPLATE...` for named mails, `remove TEMPLATE...` to return single
 
 - **Don't edit a styled mail in DSM's message editor.** DSM joins a template into one line and splits it after 998 characters, then every 997. That puts a space into words or breaks the layout. The script places runs of spaces where the splits fall, and the editor may remove them.
 - Very long values can still be split. The script allows for 60 characters per value, and 150 to 300 for lists, links and reports.
-- DSM drops repeated log lines, so counts can be low. Some mails are never logged; the one known so far, the monthly drive health report, is always offered.
+- The Task Scheduler result has script output of any length. The styled mail ends with it and has no footer, so no split can hit the layout behind the output.
+- DSM drops repeated log lines, so counts can be low. Some mails are never logged; the two known so far, the monthly drive health report and the Task Scheduler result, are always offered.
 - A DSM update might replace the file. Run `apply` again if mails turn plain.
 - Some templates are refused: those without a mail text, those that are already full HTML pages, and a few with too many long values.
 

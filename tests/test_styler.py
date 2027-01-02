@@ -303,6 +303,36 @@ class Choice(Base):
             run.assert_not_called()
 
 
+class Output(unittest.TestCase):
+    BODY = ("A task ran.\n\nTask: %TASK_ID%\nStatus: %EXIT_CODE%\nStandard output/error:\n%OUTPUT%"
+            "\n\nFrom %HOSTNAME%")
+
+    def mail(self, body, hostname="nas"):
+        tpl = s.Template("TaskSchedulerResult", "", {"Subject": "Done"}, body)
+        opts = s.argparse.Namespace(header_color="#123456", logo="x", url="", footer="the footer",
+                                    hostname=hostname)
+        return s.style(tpl, tpl, opts)[1]
+
+    def test_output_is_last_and_nothing_follows(self):
+        for n in range(1, 64):
+            out = self.mail(self.BODY, "h" * n)
+            self.assertTrue(out.endswith("Standard output/error:<br>%OUTPUT%"))
+            self.assertNotIn("the footer", out)
+            self.assertTrue(s.balanced(out + s.CLOSERS))
+
+    def test_long_output_leaves_the_markup_whole(self):
+        head = self.mail(self.BODY)[:-len("%OUTPUT%")]
+        value = "<pre><BR>" + "word<BR>" * 2000 + "</pre>"
+        mail = s.VAR.sub("v" * 60, head.replace("%HOSTNAME%", "nas")) + value
+        for at in s.split_points(len(mail)):
+            if at < len(mail) - len(value) + len("<pre><BR>"):
+                self.assertFalse(mail[at - 2:at + 2].strip())
+
+    def test_output_in_the_middle_is_refused(self):
+        with self.assertRaises(s.StyleError):
+            self.mail("Start\n\n%OUTPUT%\n\nAnd more text follows here.")
+
+
 class Layout(Base):
     def styled(self, tag="DiskSad"):
         self.run_cli("apply", tag, "--yes", "--url", "https://nas.example.com")
